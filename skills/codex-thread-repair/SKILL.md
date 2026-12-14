@@ -1,10 +1,7 @@
 ---
 name: codex-thread-repair
-description: >
-  Diagnose and safely repair one local Codex Desktop task selected by its UI title or
-  thread ID when recent turns are missing, truncated, merged into an interrupted turn,
-  or hidden by damaged rollout ordering. Do not use for broad project/provider
-  restoration or ordinary task continuation.
+description: >-
+  Use when a specific Codex Desktop task has missing, truncated or interrupted turns. Diagnose and safely repair that task by title or thread ID.
 ---
 
 # Codex Thread Repair

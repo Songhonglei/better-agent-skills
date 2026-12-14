@@ -1,16 +1,7 @@
 ---
 name: claw-memory-manager
-description: >
-  Manage OpenClaw Agent's built-in memory features — enable/disable/configure
-  Dreaming (Light→REM→Deep auto memory consolidation) and Active Memory
-  (proactive memory injection with three style presets: conservative /
-  balanced / aggressive). Auto-detects K8s ConfigMap mirrors, creates
-  *.bak.<timestamp> backups before write, supports --dry-run preview,
-  --style preset for active-memory, --half-life / --max-age / --timezone
-  for dreaming, and triggers gateway restart automatically (opt-out via
-  --no-restart). Triggers: "enable dreaming", "tune memory half-life",
-  "configure agent memory", "enable active memory", "switch memory style",
-  "conservative/balanced/aggressive memory mode".
+description: >-
+  Use when configuring OpenClaw Dreaming, Active Memory or memory modes. Inspect existing settings before changing them.
 ---
 
 # Claw Memory Manager
@@ -23,6 +14,10 @@ description: >
 Manage [OpenClaw](https://docs.openclaw.ai) Agent's built-in memory features
 through one safe CLI: enable/disable, tune parameters, preview with dry-run,
 auto-backup, and auto-restart.
+
+## Dependencies
+
+Use Python 3 and the standard library. Confirm the OpenClaw configuration path and review the proposed change before writing. A gateway reload affects running sessions.
 
 ## What it does
 

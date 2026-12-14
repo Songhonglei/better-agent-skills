@@ -1,14 +1,7 @@
 ---
 name: token-slim
-description: >
-  Guided token optimization for AI agent workspaces. Triggers on phrases like
-  "save tokens", "optimize tokens", "context window too large", "memory files
-  too big", "scan my workspace", "trim workspace", "find token waste", "再扫一下",
-  "帮我省 Token", "优化 Token 使用", "上下文太长了", "内存文件太大", "还有哪里可以优化".
-  Also handles brutal-mode toggle: "enable brutal mode", "disable brutal mode",
-  "开启狂暴模式", "关闭狂暴模式". On first use walks the user step-by-step through
-  workspace cleanup; supports on-demand re-scans at any time. Works on OpenClaw,
-  Claude Code, and any agent runtime with a writable working directory.
+description: >-
+  Use when auditing token usage in an agent workspace or trimming oversized context and memory files. Review proposed edits before writing.
 ---
 
 # Token Saver (token-slim)

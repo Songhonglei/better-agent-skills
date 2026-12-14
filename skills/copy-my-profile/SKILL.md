@@ -1,13 +1,7 @@
 ---
 name: copy-my-profile
-description: >
-  Extract a standardized cross-tool user profile from any AI agent's long-term memory
-  (USER.md, MEMORY.md, AGENTS.md, CLAUDE.md, .cursorrules, etc.) so you can
-  re-use it in another AI tool without retraining. Output is a portable
-  Markdown document with five categories — instructions, identity, profession,
-  projects, preferences. Works with Claude Code, OpenClaw, Codex CLI, Cursor,
-  Cline, Continue, Aider, or any LLM agent. 适用场景:生成我的画像/导出 profile/
-  拷贝到其他 AI 工具/跨工具同步偏好/换 agent 不丢记忆。
+description: >-
+  Use when exporting a user preference profile from selected agent memory files for migration to another AI tool.
 ---
 
 # Copy My Profile

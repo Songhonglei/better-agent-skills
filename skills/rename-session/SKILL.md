@@ -1,11 +1,7 @@
 ---
 name: rename-session
-description: >
-  Rename or auto-generate a friendly label for an OpenClaw-style session by
-  editing sessions.json directly. Supports random labels (zh/en with locale
-  auto-detect), multi-agent auto-detection, listing sessions,
-  retry with verification, and XDG-compliant history storage.
-  适用场景:在 OpenClaw / 任何兼容的 session 管理体系中给会话起名/改名/换花名/重命名 session/给会话加 label。
+description: >-
+  Use when renaming an OpenClaw session or assigning a readable label in a compatible sessions.json store.
 ---
 
 # rename-session
@@ -17,6 +13,10 @@ description: >
 
 Minimal, zero-dependency tool to rename a session label in
 `<agents-root>/<agent>/sessions/sessions.json` (OpenClaw-style layout).
+
+## Dependencies
+
+Use Python 3 with read and write access to the selected local session store. Stop on concurrent changes and inspect the latest label before retrying.
 
 ## Quick start
 

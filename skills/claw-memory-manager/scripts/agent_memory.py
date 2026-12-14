@@ -42,6 +42,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -186,14 +187,34 @@ def load_config(path: Path) -> dict:
     try:
         with open(path) as f:
             return json.load(f)
-    except json.JSONDecodeError as e:
-        print(f"❌ Config file parse failed: {path}\n   {e}", file=sys.stderr)
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"❌ Config file read failed: {path}\n   {e}", file=sys.stderr)
         sys.exit(1)
 
 
 def save_config(cfg: dict, path: Path) -> None:
-    with open(path, "w") as f:
-        json.dump(cfg, f, indent=2, ensure_ascii=False)
+    target = path.resolve()
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=target.parent, delete=False
+        ) as stream:
+            temporary = Path(stream.name)
+            json.dump(cfg, stream, indent=2, ensure_ascii=False)
+        if target.exists():
+            shutil.copymode(target, temporary)
+        os.replace(temporary, target)
+        temporary = None
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def save_runtime_config(cfg: dict) -> None:
+    try:
+        save_config(cfg, RUNTIME_CONFIG)
+    except OSError as exc:
+        sys.exit(f"Cannot save {RUNTIME_CONFIG}. Check permissions and disk space: {exc}")
 
 
 def backup_config(path: Path) -> Path | None:
@@ -458,7 +479,7 @@ def cmd_enable(
             print(f"   📦 Backup: {bak}")
 
     # Write runtime config
-    save_config(cfg, RUNTIME_CONFIG)
+    save_runtime_config(cfg)
     print(f"   ✅ Wrote {RUNTIME_CONFIG}")
 
     # Sync to managed targets (no-op if not present)
@@ -519,7 +540,7 @@ def cmd_disable(
         if bak:
             print(f"   📦 Backup: {bak}")
 
-    save_config(cfg, RUNTIME_CONFIG)
+    save_runtime_config(cfg)
     synced = sync_to_managed_targets(cfg)
     for s in synced:
         print(f"   ✅ Synced to {s}")

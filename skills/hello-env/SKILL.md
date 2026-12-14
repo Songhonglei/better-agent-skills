@@ -1,19 +1,7 @@
 ---
 name: hello-env
-description: >
-  Zero-dependency Bash environment health check for Linux, macOS, containers,
-  and K8s pods. Reports OS, current user, Node.js, Python3, basic tools
-  (git/curl/jq/make/docker) with paths and versions, network (hostname, IP,
-  inferred subnet), container/K8s detection with a configurable env-var probe,
-  workdir and git status, optional config-file check, and PVC remount detection
-  (device-number plus watch-dir count snapshot diff to catch silent K8s
-  PersistentVolume reattach to a fresh disk). Three-layer config — CLI flags
-  override env vars override defaults. Trigger when user wants to check the
-  environment, verify a dev box is healthy, detect container or K8s context,
-  look up local IP or subnet, see Node and Python versions, list installed
-  basic tools, or watch for silent PVC rotation in K8s pods. Also triggers on
-  检查我的环境, 环境自检, hello-env, 查看系统信息, 环境有没有问题, IP 是多少,
-  在什么环境, PVC 换卷了吗, 基础工具检查, node 版本, 当前用户是谁.
+description: >-
+  Use when checking a Linux, macOS or container environment for runtime versions, network details, mounts or missing tools with Bash.
 ---
 
 # hello-env

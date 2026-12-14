@@ -1,17 +1,7 @@
 ---
 name: agent-team-mesh
-description: >
-  Team-wide P2P mesh for OpenClaw agents running on different containers/pods.
-  Each agent's gateway listens on its own pod IP:18789 over WebSocket; the
-  mesh CLI lets you ping, send-and-await-reply, broadcast, and discover the
-  whole team. No broker, no Supabase, no central server — just direct WS
-  calls between teammates' agents. Includes auto-detect of "this machine's
-  identity" (USER.md / sso.json / env var), secure token storage (separate
-  chmod 600 file, not committed to git), message size limits (4KB warn /
-  8KB block), --dry-run preview for both send and broadcast, and an
-  optional IM fallback hook when an agent is unreachable.
-  Triggers: "message my teammate's agent", "ping bob's agent",
-  "broadcast to the team", "agent mesh", "team agent communication".
+description: >-
+  Use when configuring, testing or troubleshooting direct gateway communication between OpenClaw agents on different hosts or containers.
 ---
 
 # agent-team-mesh
