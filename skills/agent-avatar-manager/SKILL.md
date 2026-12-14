@@ -1,13 +1,7 @@
 ---
 name: agent-avatar-manager
-description: >
-  Manage your OpenClaw Agent's avatar. Send an image/URL directly, or describe
-  a style and let Freepik vector search pick candidates for you. Auto-saves to
-  the workspace avatars/ directory and updates IDENTITY.md.
-  当用户说「换头像」「找一张头像」「更新头像」「给我换个头像」「change avatar」时使用。
-  Requires a free Freepik API Key for auto-search mode (direct image/URL mode
-  works without it). OpenClaw-only — relies on `openclaw agents set-identity`,
-  `IDENTITY.md`, and `TOOLS.md` conventions.
+description: >-
+  Use when setting or changing an OpenClaw agent avatar from an image, a URL or a user-selected Freepik design.
 ---
 
 # Agent Avatar Manager

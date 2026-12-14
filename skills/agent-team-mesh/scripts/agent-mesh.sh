@@ -322,7 +322,7 @@ try:
                 with open(tokens_file) as tf:
                     tokens = json.load(tf).get('tokens', {})
                     if "$MY_EMAIL_PREFIX" in tokens:
-                        print(f"Token configured ({tokens['$MY_EMAIL_PREFIX'][:8]}...，{tokens_file}）")
+                        print(f"Token configured ({tokens_file})")
                     else:
                         print(f"⚠️  Token not found in {tokens_file} ")
             else:
@@ -456,7 +456,7 @@ cmd_send() {
     echo "🧪 DRY RUN — not actually sending"
     echo "  Target: $agent_name ($email_prefix)"
     echo "  IP: ${ip}:18789"
-    echo "  Token: $([ -n "$agent_token" ] && echo "${agent_token:0:8}..." || echo "unset")"
+    echo "  Token: $([ -n "$agent_token" ] && echo "configured" || echo "unset")"
     echo "  Session: $session"
     echo "  Rounds: $rounds"
     echo "  Timeout: ${timeout}s"

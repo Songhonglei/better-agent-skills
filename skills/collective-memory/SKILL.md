@@ -1,13 +1,7 @@
 ---
 name: collective-memory
-description: >
-  Broadcast a single memory note to multiple AI-agent workspaces in one shot,
-  upserting into MEMORY.md / AGENTS.md / TOOLS.md / USER.md across all targets.
-  Pure file-ops, zero network, zero LLM. Works on OpenClaw, Claude Code,
-  Cursor, and any agent runtime that stores per-project memory as Markdown.
-  Triggers: "broadcast memory", "tell every agent", "remember this everywhere",
-  "sync this to all agents", "make all my agents know", "集体记忆", "广播这条记忆",
-  "你们全都记住", "所有agent记住", "大家都记一下", "让他们都记住".
+description: >-
+  Use when explicitly asked to share one memory or instruction across selected agent workspaces. Preview the targets before updating their files.
 ---
 
 # Collective Memory

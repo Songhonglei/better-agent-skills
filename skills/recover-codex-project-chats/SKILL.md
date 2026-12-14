@@ -1,10 +1,7 @@
 ---
 name: recover-codex-project-chats
-description: >
-  Use when users need to recover missing local Codex/ChatGPT Desktop projects, project chats,
-  and sidebar spaces after GPT account or workspace switches. Also use for lost
-  local assignments, provider mismatches, archived or invisible histories, moved
-  workspace paths, and schema-compatible local backup comparisons.
+description: >-
+  Use when Codex or ChatGPT Desktop projects or sidebar chats disappear after an account, workspace or provider change. Compare local records and recover project links.
 ---
 
 # Recover Codex project chats

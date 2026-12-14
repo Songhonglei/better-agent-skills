@@ -1,15 +1,7 @@
 ---
 name: subagent-timeout-config
-description: >
-  One-click subagent timeout configurator for OpenClaw. Configures the three
-  related fields (agents.defaults.timeoutSeconds + subagents.runTimeoutSeconds
-  + acp.runtime.ttlMinutes) atomically with built-in TTL constraint validation
-  (ttlMinutes * 60 ≥ runTimeoutSeconds). Three preset profiles — quick
-  (60s/1h/1h, fast feedback), normal (3min/2h/2h, everyday dev), patient
-  (5min/3h/3h, long-running tasks) — plus --custom for arbitrary values.
-  Auto-backup before write, optional gateway auto-restart, --dry-run preview.
-  Triggers: "set subagent timeout", "subagent 超时", "配置 timeout", "调整超时",
-  "subagent timeout config", "openclaw timeout", "tool call timeout".
+description: >-
+  Use when inspecting or changing OpenClaw subagent timeouts. Preview the related settings and check the session TTL before applying changes.
 ---
 
 # subagent-timeout-config

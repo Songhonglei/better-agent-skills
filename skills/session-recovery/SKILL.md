@@ -1,20 +1,7 @@
 ---
 name: session-recovery
-description: >
-  Recover lost agent session content and file changes from on-disk
-  conversation logs. Streaming and OOM-safe on 700MB+ daily JSONL.
-  Two commands: search.py for keyword search across recent sessions
-  (with hit snippets, file-op listing, JSON for agent consumption);
-  extract.py for pulling full write/edit content from a single session
-  by ID prefix, with optional replay-rebuild for pure-edit sequences
-  and safe restore-to-disk (refuses silent overwrites without --yes).
-  Multi-agent aware via --agent main|all|a,b. Configurable data root
-  via --root flag or SESSION_RECOVERY_ROOT env var (default
-  ~/.openclaw/agents/). Trigger when user wants to find lost session
-  content, recover files written by an agent, locate which session
-  modified a file, search session history by keyword, or rebuild a
-  file from an edit replay. Also triggers on 找回会话, 会话被覆盖,
-  历史会话搜索, 文件被删了, session 丢了, 找回某个文件, 重放编辑.
+description: >-
+  Use when searching local agent logs to recover lost conversation content or reconstruct a file changed in an earlier session.
 ---
 
 # session-recovery
@@ -30,6 +17,10 @@ description: >
 
 Built for OpenClaw's on-disk session format (`~/.openclaw/agents/<agent>/sessions/*.jsonl`).
 Streaming and OOM-safe for production-scale environments (5000+ sessions, 700MB+ daily JSONL).
+
+## Dependencies
+
+Use Python 3.8+ and read access to the selected session logs. Keep exported records private and verify the destination before recovering files.
 
 ## Compatibility
 
