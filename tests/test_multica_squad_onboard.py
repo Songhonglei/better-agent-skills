@@ -425,4 +425,4 @@ def test_actual_public_scheduler_package_is_readable():
     cli.skill['content'] = (scheduler / 'SKILL.md').read_text()
     cli.skill['files'] = [{'path': path, 'content': (scheduler / path).read_text()}
                          for path in ['scripts/squad_balance.py', 'references/contract.md']]
-    assert m.skill_identity(cli, K)['version'] == '1.0.0'
+    assert m.skill_identity(cli, K)['version'] == '1.0.1'

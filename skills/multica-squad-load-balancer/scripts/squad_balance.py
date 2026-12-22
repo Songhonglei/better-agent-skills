@@ -10,8 +10,8 @@ import subprocess
 import sys
 import uuid
 
-VERSION = '1.0.3'
-COMPATIBLE_VERSIONS = {'1.0.0', '1.0.1', VERSION}
+VERSION = '1.0.5'
+COMPATIBLE_VERSIONS = {'1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', VERSION}
 ACTIVE = {'queued', 'dispatched', 'prepared', 'running', 'claimed', 'starting'}
 TERMINAL = {'completed', 'failed', 'cancelled', 'canceled', 'interrupted', 'timed_out'}
 MARKER = 'MULTICA_SQUAD_BALANCE_V1 '
@@ -87,6 +87,42 @@ class CLI:
     def comments(self, issue_id):
         return rows(self.call('issue', 'comment', 'list', issue_id), 'comments')
 
+def skill_ids(cli, args):
+    """Resolve exact labels inside each scheduling check, never pass a full catalog to the model."""
+    ids = [uid(x) for x in args.required_skill_id or []]
+    names = getattr(args, 'required_skill', None) or []
+    if names:
+        catalog = rows(cli.call('skill', 'list'), 'skills')
+        for label in names:
+            key = label.strip().casefold()
+            require(bool(key), '所需 Skill 名称不能为空')
+            matches = {uid(row.get('id')) for row in catalog
+                       if any(isinstance(row.get(f), str) and row[f].strip().casefold() == key
+                              for f in ('slug', 'name', 'skill_name', 'display_name'))}
+            require(len(matches) == 1, '所需 Skill 缺失或同名，请用工作区准确 UUID')
+            ids.extend(matches)
+    return sorted(set(ids))
+
+def brief(result):
+    # Never remove a worker binding field or the original failure reason.
+    if result['action'] == 'verified':
+        return result
+    data = {k: result[k] for k in ('action','reason','commentId','selectedAgentId','selectedAgentName',
+                                   'leaderTaskRunId','issueId','version') if k in result}
+    if 'decision' in result:
+        data['decisionId'] = result['decision']['decisionId']
+    if 'route' in result:
+        data.update(squadId=result['route']['squadId'], projectId=result['route']['projectId'])
+    if 'candidateLoads' in result:
+        loads = result['candidateLoads']
+        data['eligibleCount'] = sum(x['eligible'] for x in loads)
+        if result['action'] in ('failed', 'preview'):
+            data['candidates'] = [[x['agentName'], x['activeTasks'], x['capacity'], x['excludedReasons']] for x in loads]
+    for k in ('existingTaskRunIds', 'existingCommentIds'):
+        if k in result:
+            data[k + 'Count'] = len(result[k])
+    return data
+
 def resolve(cli, project_id):
     project = cli.get('project', project_id)
     require(project.get('lead_type') == 'agent' and not project.get('archived_at'), '项目必须由未归档的 Agent 负责')
@@ -130,7 +166,7 @@ def candidates(cli, route, members, required_skills=(), member_role=None):
         agent = cli.get('agent', agent_id)
         require(agent.get('workspace_id') == route['workspaceId'], '成员来自其他工作区')
         tasks = rows(cli.call('agent', 'tasks', agent_id), 'tasks')
-        require(all(t.get('status') in ACTIVE | TERMINAL and t.get('agent_id') == agent_id for t in tasks), '成员任务状态未知或身份不匹配')
+        require(all(t.get('status') in ACTIVE | TERMINAL | {'deferred'} and t.get('agent_id') == agent_id for t in tasks), '成员任务状态未知或身份不匹配')
         load = len({uid(t.get('id')) for t in tasks if t['status'] in ACTIVE})
         capacity = agent.get('max_concurrent_tasks')
         runtime = runtime_map.get(agent.get('runtime_id'), {})
@@ -197,7 +233,7 @@ def plan(cli, args):
     policy = metadata.get('multica_load_balance') or {}
     require(isinstance(policy, dict), 'multica_load_balance 必须是对象')
     require(isinstance(policy.get('requiredSkillIds', []), list), 'requiredSkillIds 必须是数组')
-    required_skills = list(args.required_skill_id or []) + policy.get('requiredSkillIds', [])
+    required_skills = skill_ids(cli, args) + policy.get('requiredSkillIds', [])
     required_skills = sorted({uid(s) for s in required_skills})
     role = args.member_role or policy.get('memberRole')
     require(role is None or isinstance(role, str), 'memberRole 必须是字符串')
@@ -255,9 +291,10 @@ def dispatch(cli, args):
         name = re.sub(r'[\[\]\r\n]', '', decision['selectedAgentName'])
         body = (MARKER + json.dumps(decision['decision'], ensure_ascii=False, separators=(',', ':')) + '\n\n'
                 + f'[@{name}](mention://agent/{decision["selectedAgentId"]})\n'
-                + '请读取完整 Issue 和本触发评论，先使用 multica-squad-load-balancer 的 verify-worker 校验自身委派链，再执行 Issue 已授权的业务。'
+                + '请读取完整 Issue 和本触发评论，先使用 multica-squad-load-balancer 的 verify-worker 校验自身委派链，仅本次返回 verified 后才可执行。失败立即停下并报告，重试先核对历史副作用。'
                 + '不再次派单，不改变小队 assignee，不另建子 Issue；输出按原业务要求回传。\n'
-                + '候选负载：' + json.dumps(decision['candidateLoads'], ensure_ascii=False))
+                + ('' if getattr(args, 'brief', False) else '候选负载：' + json.dumps(decision['candidateLoads'], ensure_ascii=False)))
+        body = body.rstrip()
         cli.call(*command, stdin=body)
         posted = [c for c in cli.comments(args.issue_id) if c.get('author_id') == decision['route']['leaderAgentId']
                   and c.get('source_task_id') == args.task_run_id and c.get('content') == body]
@@ -266,6 +303,49 @@ def dispatch(cli, args):
         cli.call('squad', 'activity', args.issue_id, 'action', '--reason',
                  'load-balancer ' + decision['decision']['decisionId'] + ' ' + json.dumps(decision['candidateLoads'], ensure_ascii=False))
         return dict(decision, action='dispatched', commentId=posted[0]['id'])
+
+def delegation_chain(run, runs, route, issue_id, agent_id):
+    """Follow only platform-issued retry edges back to a delegated worker."""
+    trigger = uid(run.get('trigger_comment_id'))
+    chain = []
+    seen = set()
+    current = run
+    while True:
+        rid = uid(current.get('id'))
+        require(rid not in seen, '重试来源成环')
+        seen.add(rid)
+        require(current.get('issue_id') == issue_id and current.get('workspace_id') == route['workspaceId']
+                and current.get('agent_id') == agent_id and current.get('is_leader_task') is not True
+                and current.get('squad_id') in (None, '', route['squadId'])
+                and current.get('trigger_comment_id') == trigger, '重试链身份或触发评论不一致')
+        attr = current.get('attribution')
+        require(isinstance(attr, dict) and attr.get('precise') is not False, '执行来源缺失或不精确')
+        chain.append(current)
+        manual = attr.get('rerun_of_task_id')
+        auto = attr.get('retry_of_task_id')
+        require(not (manual and auto), '重试来源不唯一')
+        if not manual and not auto:
+            require(attr.get('source') == 'delegation', '缺少原始 delegation，禁止直接指派替代')
+            leader_id = uid(attr.get('delegated_from_task_id'))
+            break
+        if manual:
+            require(attr.get('source') == 'direct_human' and attr.get('precise') is True
+                    and not attr.get('delegated_from_task_id'), '手动重试缺少精确的人类发起记录')
+        else:
+            require(attr.get('source') in ('direct_human', 'delegation'), '不支持的自动重试来源')
+        current = one(runs, uid(manual or auto))
+        require(current.get('status') in ('failed', 'interrupted', 'timed_out'),
+                '只允许恢复已失败、中断或超时的任务')
+    for item in chain:
+        attr = item['attribution']
+        if attr.get('source') == 'delegation':
+            require(attr.get('delegated_from_task_id') == leader_id, '队长来源不一致')
+    if len(chain) > 1:
+        require(not any(r.get('trigger_comment_id') == trigger and r.get('id') not in seen
+                        and r.get('is_leader_task') is not True for r in runs),
+                '同一派单存在其他执行分支，先对账')
+    return one(runs, leader_id), chain
+
 
 def verify_worker(cli, args):
     issue, route, _, runs = context(cli, uid(args.issue_id), args.project_id)
@@ -279,10 +359,12 @@ def verify_worker(cli, args):
     # Multica comment-delegated workers omit squad_id. Derive it from the verified
     # issue assignment + official leader + delegation record below; reject explicit mismatch.
     require(not run.get('squad_id') or run['squad_id'] == route['squadId'], '成员 run 明确属于其他小队')
-    attr = run.get('attribution') or {}
-    require(isinstance(attr, dict), 'delegation attribution 必须是对象')
-    require(attr.get('source') == 'delegation', '缺少 delegation attribution')
-    leader = one(runs, uid(attr.get('delegated_from_task_id')))
+    require(issue.get('status') not in ('done', 'cancelled', 'canceled')
+            and issue.get('status_category') not in ('done', 'cancelled', 'canceled'), 'Issue 已终态')
+    require(not os.environ.get('MULTICA_ISSUE_ID') or os.environ['MULTICA_ISSUE_ID'] == issue['id'],
+            '当前 Issue 不一致')
+    require(all(r.get('status') in ACTIVE | TERMINAL | {'deferred'} for r in runs), '未知任务状态，停止校验')
+    leader, chain = delegation_chain(run, runs, route, issue['id'], agent_id)
     verify_leader(leader, route, issue['id'], active=False)
     sent = records(cli.comments(issue['id']), route, issue['id'])
     matching = [r for r in sent if r.get('selectedAgentId') == agent_id and r.get('leaderTaskRunId') == leader['id']
@@ -296,13 +378,29 @@ def verify_worker(cli, args):
             '派单后项目队长或小队成员已变化，需对账')
     require(record.get('decisionId') == digest({k: v for k, v in record.items() if k not in {'decisionId', 'commentId'}}), '派单决策摘要不匹配')
     other = [r for r in runs if r.get('id') != run['id'] and r.get('agent_id') != route['leaderAgentId']
-             and r.get('is_leader_task') is not True and r.get('status') in ACTIVE]
+             and r.get('is_leader_task') is not True and r.get('status') in ACTIVE | {'deferred'}]
     require(not other, '同一 Issue 存在其他活跃执行者，需对账')
     identity = dict(action='verified', issueId=issue['id'], projectId=route['projectId'], squadId=route['squadId'],
                     workerAgentId=agent_id, workerTaskRunId=run['id'], leaderAgentId=route['leaderAgentId'],
                     leaderTaskRunId=leader['id'], routeHash=record['routeHash'], decisionId=record['decisionId'])
+    if len(chain) > 1:
+        require(os.environ.get('MULTICA_TASK_ID') == run['id']
+                and os.environ.get('MULTICA_AGENT_ID') == agent_id and args.binding_file,
+                '重试必须使用当前运行环境和独立绑定文件')
+        identity.update(originalWorkerTaskRunId=chain[-1]['id'], previousTaskRunId=chain[1]['id'],
+                        retryDepth=len(chain)-1, reconcileBeforeBusiness=True)
     if args.binding_file:
         path = private_path(args.binding_file)
+        if len(chain) > 1:
+            if path.exists():
+                prior = json.loads(path.read_text())
+                expected = {k: identity[k] for k in ('action', 'issueId', 'projectId', 'squadId',
+                            'workerAgentId', 'leaderAgentId', 'leaderTaskRunId', 'routeHash', 'decisionId')}
+                require(isinstance(prior, dict) and all(prior.get(k) == v for k, v in expected.items())
+                        and prior.get('workerTaskRunId') in {x['id'] for x in chain}, '旧绑定与委派链不符')
+            path = path.with_name(path.name + '.' + run['id'] + '.json')
+            require(not path.is_symlink(), '重试绑定不能是符号链接')
+            identity['bindingFileName'] = path.name
         if path.exists():
             require(json.loads(path.read_text()) == identity, '已有执行绑定不一致，禁止换人覆盖')
         else:
@@ -317,11 +415,14 @@ def main():
     parser.add_argument('--workspace-id')
     sub = parser.add_subparsers(dest='command', required=True)
     preview = sub.add_parser('preview', help='只读项目路由与成员负载，不派单')
+    preview.add_argument('--required-skill', action='append', default=[])
+    preview.add_argument('--brief', action='store_true')
     preview.add_argument('--project-id', required=True)
     preview.add_argument('--required-skill-id', action='append', default=[])
     preview.add_argument('--member-role')
     for command in ('plan', 'dispatch', 'verify-worker'):
         p = sub.add_parser(command)
+        p.add_argument('--brief', action='store_true')
         p.add_argument('--issue-id', default=os.environ.get('MULTICA_ISSUE_ID'))
         p.add_argument('--task-run-id', default=os.environ.get('MULTICA_TASK_ID'))
         p.add_argument('--project-id')
@@ -329,6 +430,7 @@ def main():
             p.add_argument('--agent-id', default=os.environ.get('MULTICA_AGENT_ID'))
             p.add_argument('--binding-file')
         else:
+            p.add_argument('--required-skill', action='append', default=[])
             p.add_argument('--required-skill-id', action='append', default=[])
             p.add_argument('--member-role')
             if command == 'dispatch':
@@ -339,14 +441,17 @@ def main():
         if args.command == 'preview':
             route, members = resolve(cli, uid(args.project_id))
             result = dict(action='preview', route=route, candidateLoads=candidates(cli, route, members,
-                          [uid(s) for s in args.required_skill_id], args.member_role))
+                          skill_ids(cli, args), args.member_role))
         elif args.command == 'verify-worker':
             result = verify_worker(cli, args)
         elif args.command == 'dispatch':
             result = dispatch(cli, args)
         else:
             result = plan(cli, args)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        if args.brief:
+            print(json.dumps(brief(result), ensure_ascii=False, separators=(',', ':')))
+        else:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
         return 2 if result['action'] == 'failed' else 0
     except (BalanceError, OSError, ValueError, TypeError, KeyError) as exc:
         # Do not echo filesystem contents or CLI stderr into issues/logs.
