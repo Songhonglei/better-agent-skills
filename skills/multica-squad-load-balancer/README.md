@@ -24,8 +24,10 @@ Import a verified complete package of this skill into your Multica workspace, th
 ## Read-only preview
 
 ```bash
-python3 /path/to/multica-squad-load-balancer/scripts/squad_balance.py preview --project-id <project-UUID>
+python3 /path/to/multica-squad-load-balancer/scripts/squad_balance.py preview --brief --project-id <project-UUID>
 ```
+
+For an exact capability filter add `--required-skill <slug>`. Use the same filters when dispatching. A retry must keep the original worker, thread and assignment. After a verified retry, check prior side effects before resuming. A human reply to a completed run is not a retry.
 
 The CLI uses your existing login and default environment. Put explicit `--profile`, `--server-url` and `--workspace-id` overrides before the subcommand. Never share credentials across squad members.
 
@@ -41,7 +43,7 @@ Python 3.10+, a compatible logged-in `multica` CLI, permission to read project/s
 
 The local lock serializes the same Issue only on one host. There is no cross-machine exactly-once guarantee or atomic capacity reservation across Issues. Business authorization, claims, callbacks, idempotency, approvals and result acceptance remain the business system's responsibility.
 
-The public package starts at **v1.0.0**. Its decision-record protocol remains **1.0.3** to preserve existing route hashes; the two versions serve different purposes. Protocol versions accepted by `verify-worker` are declared in the script and contract. Never delete state files or fabricate a legacy marker to bypass verification.
+Public release **v1.0.1** uses decision protocol **1.0.5**. Verification recomputes each route hash using the version recorded at dispatch. Protocol versions accepted by `verify-worker` are declared in the script and contract. Never delete state files or fabricate a legacy marker to bypass verification.
 
 ## Part of this suite
 
